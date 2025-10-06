@@ -1,40 +1,33 @@
 workflows:
-  ios-release:
-    name: iOS Release
+  ios-workflow:
+    name: iOS Build
     environment:
       flutter: stable
       xcode: latest
+      cocoapods: default
     scripts:
-      - name: Set up Flutter
+      - name: Get Flutter packages
         script: |
           flutter pub get
       - name: Build iOS
         script: |
-          flutter build ios --release --no-codesign
+          flutter build ios --debug --no-codesign
     artifacts:
       - build/ios/iphoneos/Runner.app
-    publishing:
-      app_store_connect:
-        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        submit_to_app_store: false
+      - build/ios/iphoneos/*.ipa
 
-  android-release:
-    name: Android Release
+  android-workflow:
+    name: Android Build
     environment:
       flutter: stable
       java: "11"
     scripts:
-      - name: Set up Flutter
+      - name: Get Flutter packages
         script: |
           flutter pub get
       - name: Build Android APK
         script: |
-          flutter build apk --release
+          flutter build apk --debug
     artifacts:
+      - build/app/outputs/flutter-apk/app-debug.apk
       - build/app/outputs/flutter-apk/app-release.apk
-    publishing:
-      google_play:
-        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal
