@@ -6,11 +6,22 @@ import 'services/auto_notification_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inicializar o serviço de notificações
-  await NotificationService().initializeNotifications();
+  // Inicializar serviços de forma segura
+  try {
+    await NotificationService().initializeNotifications();
+    print('✅ NotificationService inicializado');
+  } catch (e) {
+    print('⚠️ Erro no NotificationService: $e');
+    // Continua sem crashar
+  }
 
-  // Inicializar o serviço de notificações automáticas (com WorkManager)
-  await AutoNotificationService().initialize();
+  try {
+    await AutoNotificationService().initialize();
+    print('✅ AutoNotificationService inicializado');
+  } catch (e) {
+    print('⚠️ Erro no AutoNotificationService: $e');
+    // Continua sem crashar - app funciona mesmo sem notificações automáticas
+  }
 
   runApp(const FakeNotificationsApp());
 }

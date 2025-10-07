@@ -52,5 +52,13 @@
 	</array>
 	<key>NSUserNotificationAlertStyle</key>
 	<string>alert</string>
+	<key>NSUserNotificationsUsageDescription</key>
+	<string>Este app precisa de permissão para enviar notificações de vendas e PIX.</string>
+	<key>NSUserNotificationAlertStyle</key>
+	<string>alert</string>
+	<key>UIBackgroundRefreshCapabilities</key>
+	<array>
+		<string>background-processing</string>
+	</array>
 </dict>
 </plist>

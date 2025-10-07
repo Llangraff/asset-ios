@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,17 +48,40 @@ class AutoNotificationService {
 
   // Inicializar serviço
   Future<void> initialize() async {
-    // Inicializar WorkManager
-    await Workmanager().initialize(
-      callbackDispatcher,
-      isInDebugMode: false,
-    );
+    print('🔧 DIAGNÓSTICO AutoNotificationService: Iniciando inicialização...');
+    
+    // Verificar se é iOS
+    if (Platform.isIOS) {
+      print('📱 DIAGNÓSTICO: Plataforma iOS detectada - PULANDO WorkManager');
+      print('⚠️ iOS: Notificações automáticas funcionarão apenas com app aberto');
+    } else {
+      // Só inicializar WorkManager no Android/outras plataformas
+      try {
+        print('🤖 DIAGNÓSTICO: Plataforma Android - Inicializando WorkManager...');
+        await Workmanager().initialize(
+          callbackDispatcher,
+          isInDebugMode: true,
+        );
+        print('✅ DIAGNÓSTICO: WorkManager inicializado com sucesso no Android');
+      } catch (e, stackTrace) {
+        print('❌ DIAGNÓSTICO: ERRO no WorkManager.initialize(): $e');
+        print('📋 DIAGNÓSTICO: StackTrace WorkManager: $stackTrace');
+        // Não fazer throw para não crashar
+        print('⚠️ Continuando sem WorkManager...');
+      }
+    }
 
-    // Inicializar serviço de notificações
-    _notificationService = NotificationService();
-    await _notificationService!.initializeNotifications();
+    try {
+      print('🔔 DIAGNÓSTICO: Inicializando _notificationService...');
+      _notificationService = NotificationService();
+      await _notificationService!.initializeNotifications();
+      print('✅ DIAGNÓSTICO: _notificationService inicializado com sucesso');
+    } catch (e, stackTrace) {
+      print('❌ DIAGNÓSTICO: ERRO no _notificationService: $e');
+      print('📋 DIAGNÓSTICO: StackTrace _notificationService: $stackTrace');
+    }
 
-    print('AutoNotificationService inicializado');
+    print('✅ AutoNotificationService inicializado completamente');
   }
 
   // Iniciar notificações automáticas
@@ -70,29 +94,45 @@ class AutoNotificationService {
 
     _isRunning = true;
 
-    // Cancelar tarefa anterior se existir
-    await Workmanager().cancelByUniqueName(_taskName);
+    // Verificar plataforma antes de usar WorkManager
+    if (Platform.isIOS) {
+      print('📱 iOS: Iniciando apenas timer foreground (sem background)');
+      // No iOS, só usar timer foreground
+      _startForegroundTimer();
+      print('✅ iOS: Notificações automáticas iniciadas - Apenas Foreground');
+    } else {
+      print('🤖 Android: Iniciando foreground + background WorkManager');
+      
+      try {
+        // Cancelar tarefa anterior se existir
+        await Workmanager().cancelByUniqueName(_taskName);
 
-    // Iniciar timer em foreground (para feedback imediato)
-    _startForegroundTimer();
+        // Iniciar timer em foreground (para feedback imediato)
+        _startForegroundTimer();
 
-    // Agendar tarefa em background (WorkManager)
-    await Workmanager().registerPeriodicTask(
-      _taskName,
-      _taskName,
-      frequency: const Duration(minutes: 1, seconds: 30), // 1:30 minutos
-      initialDelay: const Duration(minutes: 1, seconds: 30),
-      constraints: Constraints(
-        networkType: NetworkType.not_required,
-        requiresBatteryNotLow: false,
-        requiresCharging: false,
-        requiresDeviceIdle: false,
-        requiresStorageNotLow: false,
-      ),
-      existingWorkPolicy: ExistingWorkPolicy.replace,
-    );
-
-    print('Notificações automáticas iniciadas - Foreground + Background');
+        // Agendar tarefa em background (WorkManager)
+        await Workmanager().registerPeriodicTask(
+          _taskName,
+          _taskName,
+          frequency: const Duration(minutes: 1, seconds: 30), // 1:30 minutos
+          initialDelay: const Duration(minutes: 1, seconds: 30),
+          constraints: Constraints(
+            networkType: NetworkType.not_required,
+            requiresBatteryNotLow: false,
+            requiresCharging: false,
+            requiresDeviceIdle: false,
+            requiresStorageNotLow: false,
+          ),
+          existingWorkPolicy: ExistingWorkPolicy.replace,
+        );
+        
+        print('✅ Android: Notificações automáticas iniciadas - Foreground + Background');
+      } catch (e) {
+        print('⚠️ Erro no WorkManager, continuando só com foreground: $e');
+        _startForegroundTimer();
+        print('✅ Notificações automáticas iniciadas - Apenas Foreground (fallback)');
+      }
+    }
   }
 
   // Timer para foreground (feedback visual)
@@ -129,14 +169,23 @@ class AutoNotificationService {
     _foregroundTimer?.cancel();
     _foregroundTimer = null;
 
-    // Cancelar tarefa background
-    await Workmanager().cancelByUniqueName(_taskName);
+    // Cancelar tarefa background apenas se não for iOS
+    if (!Platform.isIOS) {
+      try {
+        await Workmanager().cancelByUniqueName(_taskName);
+        print('🤖 Android: WorkManager cancelado');
+      } catch (e) {
+        print('⚠️ Erro ao cancelar WorkManager: $e');
+      }
+    } else {
+      print('📱 iOS: Não há WorkManager para cancelar');
+    }
 
     // Limpar valor salvo
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_valorKey);
 
-    print('Notificações automáticas paradas - Foreground + Background');
+    print('✅ Notificações automáticas paradas');
   }
 
   // Verificar se está rodando
